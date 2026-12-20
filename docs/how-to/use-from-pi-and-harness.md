@@ -60,13 +60,12 @@ Add a profile to `~/.config/harness/config.toml` that starts pi with codemode:
 ```toml
 [profiles.pi-classify]
 harness = "pi"
-model = "smig-chat/anthropic/claude-sonnet-5-5"
+model = "<provider>/<model-id>"
 args = ["--tools", "+codemode"]
 description = "Pi with codemode, for the local llama.cpp classifier"
-usage = "smig:default"
 ```
 
-Replace `model` and `usage` with values from your own profiles. Then run it in the background:
+Replace `model` with a chat model that your pi installation can reach, and copy the `usage` field from your other profiles if your harness configuration uses one. Then run it in the background:
 
 ```bash
 harness exec -P pi-classify 'Using codemode, classify state {message:"Checkout is down."} with the llama.cpp classifier ggml-org/Kev-4B-GGUF:Q4_K_M. Ask one choice question (low/medium/high urgency). Print only the answer as JSON.'

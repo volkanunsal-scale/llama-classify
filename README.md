@@ -9,7 +9,6 @@
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="Platform: macOS and Linux">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
   <img src="https://img.shields.io/badge/llama.cpp-%E2%89%A5%200.6.0-orange" alt="llama.cpp 0.6.0 or later">
-  <img src="https://img.shields.io/badge/repo-private-red" alt="Private repository">
 </p>
 
 # llama-classify
