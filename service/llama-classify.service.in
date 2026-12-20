@@ -1,0 +1,11 @@
+[Unit]
+Description=llama.cpp router for llama-classify
+
+[Service]
+ExecStart=@LLAMA@ serve --host 127.0.0.1 --port @PORT@
+Restart=on-failure
+StandardOutput=append:@LOG@
+StandardError=append:@LOG@
+
+[Install]
+WantedBy=default.target

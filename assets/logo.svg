@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160" role="img" aria-labelledby="t d">
+  <title id="t">llama-classify</title>
+  <desc id="d">Three probability bars, the tallest highlighted, beside the name llama-classify.</desc>
+  <style>
+    .name { fill: #111827; }
+    .tag { fill: #4b5563; }
+    .base { stroke: #374151; }
+    @media (prefers-color-scheme: dark) {
+      .name { fill: #f9fafb; }
+      .tag { fill: #9ca3af; }
+    }
+  </style>
+  <rect x="16" y="16" width="128" height="128" rx="28" fill="#1f2937"/>
+  <line class="base" x1="38" y1="110" x2="122" y2="110" stroke-width="3" stroke-linecap="round" stroke="#4b5563"/>
+  <rect x="42" y="90" width="18" height="20" rx="4" fill="#6b7280"/>
+  <rect x="71" y="98" width="18" height="12" rx="4" fill="#6b7280"/>
+  <rect x="100" y="38" width="18" height="72" rx="4" fill="#f59e0b"/>
+  <circle cx="109" cy="30" r="5" fill="#f59e0b"/>
+  <text class="name" x="168" y="84" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="46" font-weight="700">llama-classify</text>
+  <text class="tag" x="170" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17">Local decision-model classification from the command line</text>
+</svg>

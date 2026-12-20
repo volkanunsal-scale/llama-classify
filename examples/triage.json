@@ -1,0 +1,19 @@
+{
+  "urgency": {
+    "type": "choice",
+    "instructions": "How urgent is this message?",
+    "criteria": {
+      "low": "can wait",
+      "medium": "fix this week",
+      "high": "fix now"
+    }
+  },
+  "defect": {
+    "type": "bool",
+    "instructions": "Does this message describe a defect?",
+    "criteria": {
+      "true": "something is broken or behaving incorrectly",
+      "false": "a request, a question, or feedback"
+    }
+  }
+}

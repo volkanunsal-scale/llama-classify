@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+BASE = os.environ.get("LLAMA_BASE_URL", "http://127.0.0.1:9931")
+DEFAULT_MODEL = os.environ.get("CLASSIFY_MODEL", "ggml-org/Kev-4B-GGUF:Q4_K_M")
+LLAMA_BIN = os.environ.get("LLAMA_BIN", "/opt/homebrew/bin/llama")
+LOG = os.environ.get("CLASSIFY_SERVER_LOG", "/tmp/llama/serve.log")
+
+
+def healthy():
+    try:
+        with urllib.request.urlopen(BASE + "/health", timeout=2) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def ensure_router():
+    if healthy():
+        return
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    with open(LOG, "ab") as log:
+        subprocess.Popen(
+            [LLAMA_BIN, "serve"],
+            stdout=log,
+            stderr=log,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    for _ in range(60):
+        if healthy():
+            return
+        time.sleep(1)
+    sys.exit(f"classify: router did not come up at {BASE}; see {LOG}")
+
+
+def to_wire(questions):
+    wire = {}
+    for name, q in questions.items():
+        if q["type"] == "bool":
+            crit = q.get("criteria") or {"true": "yes", "false": "no"}
+            wire[name] = {
+                "type": "choice",
+                "instructions": q["instructions"],
+                "criteria": {"true": crit["true"], "false": crit["false"]},
+            }
+        else:
+            wire[name] = q
+    return wire
+
+
+def from_wire(questions, answers):
+    out = {}
+    for name, a in answers.items():
+        if questions[name]["type"] == "bool":
+            out[name] = {"type": "bool", "probability": a["probabilities"]["true"]}
+        else:
+            out[name] = a
+    return out
+
+
+def classify(model, state, questions):
+    body = json.dumps(
+        {"model": model, "state": state, "questions": to_wire(questions)}
+    ).encode()
+    req = urllib.request.Request(
+        BASE + "/v1/systemone",
+        data=body,
+        headers={"content-type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            resp = json.load(r)
+    except urllib.error.HTTPError as e:
+        return {"error": e.read().decode()[:500]}
+    return from_wire(questions, resp["answers"])
+
+
+def compact(answers):
+    out = {}
+    for name, a in answers.items():
+        if a["type"] == "choice":
+            out[name] = a["choice"]
+        elif a["type"] == "bool":
+            out[name] = a["probability"] >= 0.5
+        elif a["type"] == "score":
+            out[name] = round(a["score"], 2)
+    return out
+
+
+def load_json(text, what):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        sys.exit(f"classify: {what} is not valid JSON: {e}")
+
+
+def load_questions(spec):
+    if spec.startswith("@"):
+        try:
+            with open(spec[1:]) as f:
+                text = f.read()
+        except OSError as e:
+            sys.exit(f"classify: cannot read {spec[1:]}: {e.strerror}")
+        return load_json(text, spec[1:])
+    return load_json(spec, "--questions")
+
+
+def main():
+    p = argparse.ArgumentParser(
+        prog="classify",
+        description="Classify text or JSON state with a local llama.cpp decision model.",
+    )
+    p.add_argument("-q", "--questions", required=True, help="JSON object or @file.json in pi's classify format")
+    p.add_argument("-m", "--model", default=DEFAULT_MODEL)
+    src = p.add_mutually_exclusive_group()
+    src.add_argument("--text", help='classify {"text": ...}')
+    src.add_argument("--state", help="classify this JSON object")
+    src.add_argument("--each", action="store_true", help="read stdin, one item per line (JSON object or plain text)")
+    p.add_argument("--full", action="store_true", help="print probabilities, not just the answer")
+    p.add_argument("-j", "--jobs", type=int, default=2, help="parallel requests with --each")
+    a = p.parse_args()
+
+    questions = load_questions(a.questions)
+    ensure_router()
+
+    def render(state):
+        res = classify(a.model, state, questions)
+        if "error" in res:
+            return {"state": state, "error": res["error"]}
+        return {"state": state, "answers": res if a.full else compact(res)}
+
+    failed = False
+
+    if a.each:
+        states = []
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                s = json.loads(line)
+                states.append(s if isinstance(s, dict) else {"text": line})
+            except json.JSONDecodeError:
+                states.append({"text": line})
+        if not states:
+            sys.exit("classify: no input on stdin")
+        with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+            for r in ex.map(render, states):
+                failed = failed or "error" in r
+                print(json.dumps(r, ensure_ascii=False))
+        sys.exit(1 if failed else 0)
+
+    if a.text is not None:
+        state = {"text": a.text}
+    elif a.state is not None:
+        state = load_json(a.state, "--state")
+        if not isinstance(state, dict):
+            sys.exit("classify: --state must be a JSON object")
+    else:
+        text = sys.stdin.read().strip()
+        if not text:
+            sys.exit("classify: no input on stdin")
+        state = {"text": text}
+    result = render(state)
+    print(json.dumps(result, ensure_ascii=False, indent=2 if a.full else None))
+    sys.exit(1 if "error" in result else 0)
+
+
+if __name__ == "__main__":
+    main()
